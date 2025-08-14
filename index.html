@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reserva de Capacitaciones</title>
+    <!-- Tailwind CSS para un estilo moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+          }
+        }
+      }
+    </script>
+    <style>
+        body {
+            background-color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <div class="max-w-2xl mx-auto bg-white p-6 rounded-lg shadow-xl">
+        <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">Reserva tu Capacitación</h1>
+        <p class="text-center text-gray-600 mb-8">Selecciona una fecha disponible para reservar tu cupo.</p>
+
+        <!-- Contenedor para las fechas de capacitación -->
+        <div id="fechas-container" class="space-y-4">
+            <!-- Las fechas se generarán aquí mediante JavaScript -->
+        </div>
+
+        <div class="mt-8 text-center space-x-4 flex flex-col sm:flex-row justify-center">
+            <!-- Botón para generar el enlace compartible -->
+            <button id="btn-compartir-enlace" class="bg-blue-600 text-white font-semibold py-2 px-4 rounded-full hover:bg-blue-700 transition-colors duration-200 shadow-md mb-4 sm:mb-0">
+                Generar Enlace Compartible
+            </button>
+            <!-- Botón para el administrador (oculto por defecto) -->
+            <button id="btn-limpiar-reservas" class="bg-gray-200 text-gray-800 font-semibold py-2 px-4 rounded-full hover:bg-gray-300 transition-colors duration-200 shadow-md">
+                Limpiar todas las reservas
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Modal para la reserva de fecha -->
+    <div id="modal-reserva" class="modal-overlay hidden">
+        <div class="bg-white p-8 rounded-lg shadow-2xl w-full max-w-md mx-4">
+            <h2 id="modal-titulo" class="text-2xl font-bold mb-4 text-gray-800">Reservar Fecha</h2>
+            <p class="text-gray-600 mb-6">Completa los siguientes datos para confirmar tu reserva.</p>
+            <form id="form-reserva" class="space-y-4">
+                <div>
+                    <label for="nombre" class="block text-sm font-medium text-gray-700">Tu Nombre</label>
+                    <input type="text" id="nombre" name="nombre" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                </div>
+                <div>
+                    <label for="tema" class="block text-sm font-medium text-gray-700">Tema de la Capacitación</label>
+                    <input type="text" id="tema" name="tema" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                </div>
+                <div class="flex justify-end space-x-4 pt-4">
+                    <button type="button" id="btn-cancelar" class="py-2 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-confirmar" class="py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">
+                        Confirmar Reserva
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación genérico / Mensajes informativos -->
+    <div id="modal-confirmacion" class="modal-overlay hidden">
+        <div class="bg-white p-8 rounded-lg shadow-2xl w-full max-w-sm mx-4 text-center">
+            <p id="confirmacion-mensaje" class="text-lg text-gray-800 mb-6"></p>
+            <div id="confirmacion-botones" class="flex justify-center space-x-4">
+                <button id="btn-confirmacion-cancelar" class="py-2 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors duration-200">
+                    Cancelar
+                </button>
+                <button id="btn-confirmacion-aceptar" class="py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition-colors duration-200">
+                    Aceptar
+                </button>
+            </div>
+            <div id="mensaje-informativo-boton" class="hidden">
+                <button id="btn-mensaje-cerrar" class="py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors duration-200 mt-4">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Array de las fechas predefinidas para la capacitación
+        const fechasPredefinidas = [
+            "06/09/2025",
+            "20/09/2025",
+            "04/10/2025",
+            "18/10/2025",
+            "01/11/2025",
+            "15/11/2025"
+        ];
+
+        // Referencias a elementos del DOM
+        const fechasContainer = document.getElementById('fechas-container');
+        const modalReserva = document.getElementById('modal-reserva');
+        const formReserva = document.getElementById('form-reserva');
+        const modalTitulo = document.getElementById('modal-titulo');
+        const btnLimpiarReservas = document.getElementById('btn-limpiar-reservas');
+        const btnCompartirEnlace = document.getElementById('btn-compartir-enlace');
+        const btnCancelar = document.getElementById('btn-cancelar');
+
+        // Referencias para el modal de confirmación/informativo
+        const modalConfirmacion = document.getElementById('modal-confirmacion');
+        const confirmacionMensaje = document.getElementById('confirmacion-mensaje');
+        const confirmacionBotones = document.getElementById('confirmacion-botones');
+        const btnConfirmacionAceptar = document.getElementById('btn-confirmacion-aceptar');
+        const btnConfirmacionCancelar = document.getElementById('btn-confirmacion-cancelar');
+        const mensajeInformativoBoton = document.getElementById('mensaje-informativo-boton');
+        const btnMensajeCerrar = document.getElementById('btn-mensaje-cerrar');
+
+        // Variable para almacenar la fecha seleccionada temporalmente
+        let fechaSeleccionada = null;
+
+        // Función para mostrar un modal de confirmación o un mensaje informativo
+        function mostrarModal(mensaje, tipo, onAceptar) {
+            confirmacionMensaje.textContent = mensaje;
+
+            if (tipo === 'confirmacion') {
+                confirmacionBotones.classList.remove('hidden');
+                mensajeInformativoBoton.classList.add('hidden');
+                
+                btnConfirmacionAceptar.onclick = () => {
+                    modalConfirmacion.classList.add('hidden');
+                    onAceptar();
+                };
+                btnConfirmacionCancelar.onclick = () => {
+                    modalConfirmacion.classList.add('hidden');
+                };
+            } else if (tipo === 'informativo') {
+                confirmacionBotones.classList.add('hidden');
+                mensajeInformativoBoton.classList.remove('hidden');
+                btnMensajeCerrar.onclick = () => {
+                    modalConfirmacion.classList.add('hidden');
+                };
+            }
+
+            modalConfirmacion.classList.remove('hidden');
+        }
+
+        // Función para cargar las reservas desde localStorage o la URL
+        function cargarReservas() {
+            try {
+                // Leer de la URL primero para la sincronización
+                const urlParams = new URLSearchParams(window.location.search);
+                const reservasParam = urlParams.get('reservas');
+                if (reservasParam) {
+                    const reservasDecoded = JSON.parse(atob(reservasParam));
+                    guardarReservas(reservasDecoded); // Guardar en localStorage para persistencia
+                    return reservasDecoded;
+                }
+
+                // Si no hay nada en la URL, leer de localStorage
+                const reservasGuardadas = localStorage.getItem('reservasCapacitacion');
+                return reservasGuardadas ? JSON.parse(reservasGuardadas) : {};
+            } catch (error) {
+                console.error("Error al cargar las reservas:", error);
+                return {};
+            }
+        }
+
+        // Función para guardar las reservas en localStorage
+        function guardarReservas(reservas) {
+            try {
+                localStorage.setItem('reservasCapacitacion', JSON.stringify(reservas));
+            } catch (error) {
+                console.error("Error al guardar las reservas en localStorage:", error);
+            }
+        }
+
+        // Función para renderizar la lista de fechas
+        function renderizarFechas() {
+            const reservas = cargarReservas();
+            fechasContainer.innerHTML = '';
+
+            fechasPredefinidas.forEach(fecha => {
+                const isReservada = !!reservas[fecha];
+                const reserva = reservas[fecha];
+                
+                const fechaCard = document.createElement('div');
+                fechaCard.className = `p-4 rounded-lg shadow-md flex justify-between items-center transition-transform duration-200 ease-in-out transform hover:scale-105 ${isReservada ? 'bg-red-100' : 'bg-green-100'}`;
+                
+                let cardContent = `
+                    <div class="flex-grow">
+                        <span class="text-lg font-semibold text-gray-800">${fecha}</span>
+                        <br>
+                        <span class="text-sm font-medium ${isReservada ? 'text-red-600' : 'text-green-600'}">
+                            Estado: ${isReservada ? 'Reservada' : 'Libre'}
+                        </span>
+                `;
+
+                if (isReservada) {
+                    cardContent += `
+                        <div class="mt-2 text-xs text-gray-500">
+                            Reservado por: ${reserva.nombre}
+                        </div>
+                        <div class="mt-1 text-xs text-gray-500">
+                            Tema: ${reserva.tema}
+                        </div>
+                    `;
+                }
+
+                cardContent += `</div>`;
+
+                if (!isReservada) {
+                    cardContent += `
+                        <button class="btn-reservar bg-green-500 text-white font-bold py-2 px-4 rounded-full hover:bg-green-600 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-75" data-fecha="${fecha}">
+                            Reservar
+                        </button>
+                    `;
+                }
+
+                fechaCard.innerHTML = cardContent;
+                fechasContainer.appendChild(fechaCard);
+            });
+            
+            document.querySelectorAll('.btn-reservar').forEach(button => {
+                button.addEventListener('click', (event) => {
+                    fechaSeleccionada = event.target.getAttribute('data-fecha');
+                    modalTitulo.textContent = `Reservar fecha: ${fechaSeleccionada}`;
+                    modalReserva.classList.remove('hidden');
+                });
+            });
+        }
+
+        // Event listener para el formulario de reserva
+        formReserva.addEventListener('submit', (event) => {
+            event.preventDefault();
+            
+            const nombre = document.getElementById('nombre').value;
+            const tema = document.getElementById('tema').value;
+
+            mostrarModal(`¿Estás seguro de que deseas reservar la fecha ${fechaSeleccionada} para la capacitación sobre "${tema}"?`, 'confirmacion', () => {
+                const reservas = cargarReservas();
+                reservas[fechaSeleccionada] = { nombre, tema };
+                guardarReservas(reservas);
+                renderizarFechas();
+                modalReserva.classList.add('hidden');
+                formReserva.reset();
+                mostrarModal("¡Reserva confirmada con éxito!", 'informativo');
+            });
+        });
+
+        // Event listener para el botón de cancelar del modal de reserva
+        btnCancelar.addEventListener('click', () => {
+            modalReserva.classList.add('hidden');
+            formReserva.reset();
+        });
+
+        // Event listener para el botón de limpiar reservas
+        btnLimpiarReservas.addEventListener('click', () => {
+            mostrarModal("¿Estás seguro de que quieres limpiar todas las reservas? Esta acción no se puede deshacer.", 'confirmacion', () => {
+                localStorage.removeItem('reservasCapacitacion');
+                renderizarFechas();
+                mostrarModal("¡Todas las reservas han sido eliminadas!", 'informativo');
+            });
+        });
+
+        // Event listener para el botón de compartir enlace
+        btnCompartirEnlace.addEventListener('click', () => {
+            const reservas = cargarReservas();
+            const reservasString = JSON.stringify(reservas);
+            const reservasBase64 = btoa(reservasString); // Encriptar a base64
+            
+            const url = `${window.location.origin}${window.location.pathname}?reservas=${reservasBase64}`;
+            
+            // Usar una API de portapapeles más fiable para este entorno
+            const dummyTextArea = document.createElement('textarea');
+            dummyTextArea.value = url;
+            document.body.appendChild(dummyTextArea);
+            dummyTextArea.select();
+            
+            try {
+                document.execCommand('copy');
+                mostrarModal("¡Enlace copiado! Compártelo con los demás para sincronizar las reservas.", 'informativo');
+            } catch (err) {
+                console.error('Error al copiar el enlace:', err);
+                mostrarModal(`Hubo un error al copiar el enlace. Cópialo manualmente: ${url}`, 'informativo');
+            } finally {
+                document.body.removeChild(dummyTextArea);
+            }
+        });
+        
+        // Carga inicial al cargar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            renderizarFechas();
+        });
+
+    </script>
+</body>
+</html>
